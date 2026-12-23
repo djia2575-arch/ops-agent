@@ -1,0 +1,14 @@
+services:
+  ops-agent:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # 可选：填了走大模型推理，不填走规则引擎兜底
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+    volumes:
+      - ops-data:/data
+volumes:
+  ops-data:

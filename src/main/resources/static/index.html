@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>智能运维助手</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#fff;color:#111;max-width:880px;
+       margin:40px auto;padding:0 20px;line-height:1.7}
+  h1{font-size:26px;letter-spacing:2px;border-bottom:2px solid #111;padding-bottom:10px}
+  h2{font-size:17px;margin-top:32px}
+  input{border:1px solid #111;padding:8px 10px;font-size:14px;margin-right:8px}
+  button{background:#111;color:#fff;border:0;padding:9px 18px;cursor:pointer;font-size:14px}
+  button.ghost{background:#fff;color:#111;border:1px solid #111}
+  pre{background:#f6f6f6;border:1px solid #ddd;padding:14px;overflow:auto;font-size:13px}
+  .card{border:1px solid #111;padding:14px 18px;margin:12px 0}
+  .muted{color:#666}
+</style></head><body>
+<h1>智能运维助手</h1>
+<p class="muted">Spring AI + MCP · ReAct 推理 + 故障记忆 + 人工确认。写操作不会自动执行。</p>
+<h2>模拟告警接入</h2>
+<input id="svc" value="order-service" size="18">
+<input id="sym" value="接口超时 数据库连接池耗尽" size="30">
+<button onclick="sendAlert()">发送告警</button>
+<h2>处置结果</h2><div id="result"><p class="muted">暂无</p></div>
+<h2>待人工确认</h2><div id="queue"><p class="muted">暂无</p></div>
+<script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function refreshQueue(){
+  const items = (await (await fetch('/api/confirmations')).json()).data;
+  const pend = items.filter(i=>i.status==='pending');
+  document.getElementById('queue').innerHTML = pend.length ? pend.map(i=>
+    `<div class="card">#${i.id} ${esc(i.tool)}（${esc(i.service)}）${esc(i.reason||'')}
+     <button onclick="decide(${i.id},'approve')">批准执行</button>
+     <button class="ghost" onclick="decide(${i.id},'reject')">拒绝</button></div>`).join('')
+    : '<p class="muted">暂无</p>';
+}
+async function decide(id,action){
+  await fetch(`/api/confirmations/${id}/${action}`,{method:'POST'});
+  refreshQueue();
+}
+async function sendAlert(){
+  const body={service:document.getElementById('svc').value,
+              symptom:document.getElementById('sym').value};
+  const resp=await (await fetch('/api/alert',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  if(!resp.data){document.getElementById('result').innerHTML=
+    `<div class="card">请求失败：${esc(resp.message||'未知错误')}</div>`;return;}
+  const r=resp.data;
+  document.getElementById('result').innerHTML=
+    `<div class="card"><b>根因：</b>${esc(r.rootCause)}（推理引擎：${esc(r.engine)}）</div>
+     <pre>${esc(JSON.stringify(r.trace,null,2))}</pre>`;
+  refreshQueue();
+}
+refreshQueue();
+</script></body></html>
