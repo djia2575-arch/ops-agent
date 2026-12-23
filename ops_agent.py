@@ -36,10 +36,10 @@ TOOL_MAP = {t.name: t for t in TOOLS}
 MEMORY = [{"symptom": "数据库连接池耗尽 接口超时", "root": "连接池上限不足且慢查询占连接",
            "fix": "扩容连接池并优化慢查询"}]
 def recall_memory(symptom: str):
-    kw = set(re.findall(r"[\u4e00-\u9fff]{2,}", symptom))
+    kw = {symptom[i:i+2] for i in range(len(symptom)-1)}
     best, score = None, 0
     for m in MEMORY:
-        s = len(kw & set(re.findall(r"[\u4e00-\u9fff]{2,}", m["symptom"])))
+        s = len(kw & {m["symptom"][i:i+2] for i in range(len(m["symptom"])-1)})
         if s > score:
             best, score = m, s
     return best if score else None
